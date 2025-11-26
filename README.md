@@ -55,26 +55,37 @@ This demo uses **SSE** since the client wants browser-based real-time updates.
 # Install dependencies
 bun install
 
-# Start Vite dev server (terminal 1)
+# Copy config and add your credentials
+cp src/config.example.ts src/config.ts
+```
+
+Edit `src/config.ts` with your Botpress webchat credentials:
+
+```typescript
+export const CONFIG = {
+  BOT_ID: 'your-bot-id',           // Optional, for display only
+  CLIENT_ID: 'your-client-id',     // Required - from Botpress Cloud
+  API_URL: 'http://localhost:8080/api',
+}
+```
+
+**To get your Client ID:**
+1. Go to [Botpress Cloud](https://app.botpress.cloud)
+2. Open your bot
+3. Go to **Integrations > Webchat**
+4. Copy the **Client ID** from the configuration
+
+### Run
+
+```bash
+# Terminal 1: Start Vite dev server
 bun dev
 
-# Start Caddy proxy (terminal 2)
+# Terminal 2: Start Caddy proxy
 caddy run
 ```
 
 Open http://localhost:8080 to see both implementations side-by-side.
-
-### Configuration
-
-Edit `src/config.ts` to use your bot:
-
-```typescript
-export const CONFIG = {
-  BOT_ID: 'your-bot-id',
-  CLIENT_ID: 'your-client-id',
-  API_URL: 'http://localhost:8080/api',
-}
-```
 
 ## File Structure
 
@@ -82,7 +93,7 @@ export const CONFIG = {
 webchat-sse-demo/
 ├── Caddyfile                    # SSE-friendly reverse proxy
 ├── src/
-│   ├── config.ts                # Bot/client IDs
+│   ├── config.example.ts        # Copy to config.ts and add your IDs
 │   ├── App.tsx                  # Side-by-side layout
 │   │
 │   ├── raw-chat/                # Raw API implementation (~250 lines)
@@ -101,7 +112,7 @@ webchat-sse-demo/
 
 ## Caddy Configuration
 
-The key for SSE through a proxy is `flush_interval -1`:
+The key settings for SSE through a proxy:
 
 ```caddyfile
 :8080 {
@@ -109,11 +120,21 @@ The key for SSE through a proxy is `flush_interval -1`:
     uri strip_prefix /api
     reverse_proxy https://webchat.botpress.cloud {
       header_up Host webchat.botpress.cloud
-      flush_interval -1  # Critical for SSE - disables buffering
+      header_up Connection ""
+
+      flush_interval -1  # Critical: disable response buffering
+
+      transport http {
+        read_timeout 0      # No timeout for long-lived SSE
+        write_timeout 0
+        response_header_timeout 30s
+        dial_timeout 30s
+        keepalive off
+      }
     }
   }
   handle {
-    reverse_proxy localhost:5173
+    reverse_proxy localhost:5175
   }
 }
 ```
