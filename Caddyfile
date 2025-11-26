@@ -1,0 +1,27 @@
+:8080 {
+	# Proxy API requests to Botpress webchat
+	handle /api/* {
+		uri strip_prefix /api
+		reverse_proxy https://webchat.botpress.cloud {
+			header_up Host webchat.botpress.cloud
+			header_up Connection ""
+
+			# Critical for SSE
+			flush_interval -1
+
+			# Transport settings for long-lived SSE connections
+			transport http {
+				read_timeout 0
+				write_timeout 0
+				response_header_timeout 30s
+				dial_timeout 30s
+				keepalive off
+			}
+		}
+	}
+
+	# Serve the Vite dev server
+	handle {
+		reverse_proxy localhost:5175
+	}
+}
